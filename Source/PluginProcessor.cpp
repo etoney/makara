@@ -162,30 +162,15 @@ const juce::String MakaraProcessor::getProgramName (int index)
     return juce::isPositiveAndBelow (index, getNumPrograms()) ? makara::factoryPresets()[(size_t) index].name : "";
 }
 
-// The HOST's program change. Some hosts (seen in Fender Studio Pro, also reported for Cubase, Live and Bitwig) send a
-// program change right after they restore a saved session, with whatever "Program" value they remembered, which
-// wiped the restored settings and put the plugin back on an old preset. So a host program change that comes within a
-// few seconds of a session restore, or that asks for the preset that's already current, is ignored: the saved session
-// always wins. The host is told the real current preset instead. (Same fix as Torment 1.15.1.)
-void MakaraProcessor::setCurrentProgram (int index)
-{
-    if (index == currentProgram) return;
-    if (stateRestoredAtMs != 0 && juce::Time::getMillisecondCounter() - stateRestoredAtMs < 3000)
-    {
-        triggerAsyncUpdate();
-        return;
-    }
-    loadProgram (index);
-}
-
-void MakaraProcessor::handleAsyncUpdate()
-{
-    updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withProgramChanged (true));
-}
+// The HOST's program change is ignored: presets are chosen only in the plugin's own preset menu (loadProgram).
+// Some hosts (seen in Fender Studio Pro, also reported for Cubase, Live and Bitwig) send a program change with a
+// stale "Program" value they remembered: after reopening a session, and even when playback starts. Obeying it threw
+// away the saved settings and put the plugin back on an old preset (Torment went back to "Unease"). The saved session
+// and the plugin's own preset menu are the only things that change the preset now.
+void MakaraProcessor::setCurrentProgram (int) {}
 
 void MakaraProcessor::loadProgram (int index)
 {
-    triggerAsyncUpdate();   // keep the host's "Program" in step, so it never remembers a stale one
     if (! juce::isPositiveAndBelow (index, getNumPrograms())) return;
     currentProgram = index;
     currentPresetName = makara::factoryPresets()[(size_t) index].name;
@@ -293,8 +278,6 @@ void MakaraProcessor::getStateInformation (juce::MemoryBlock& destData)
 
 void MakaraProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
-    stateRestoredAtMs = juce::jmax ((juce::uint32) 1, juce::Time::getMillisecondCounter());   // see setCurrentProgram
-    triggerAsyncUpdate();
     if (auto xml = getXmlFromBinary (data, sizeInBytes))
         if (xml->hasTagName (apvts.state.getType()))
         {
