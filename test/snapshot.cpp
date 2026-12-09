@@ -86,24 +86,24 @@ int main (int argc, char** argv)
             proc.apvts.getParameter ("glue")->setValueNotifyingHost (0.9f);
             check (proc.saveUserPreset (name), "save user preset");
             check (MakaraProcessor::fileForPresetName (name).existsAsFile(), "preset file exists");
-            proc.setCurrentProgram (0);
+            proc.loadProgram (0);
             check (proc.apvts.getRawParameterValue ("glue")->load() < 0.5f, "factory preset resets glue");
             check (proc.loadUserPreset (MakaraProcessor::fileForPresetName (name)), "load user preset");
             check (proc.apvts.getRawParameterValue ("glue")->load() > 0.85f, "user preset restored glue");
             MakaraProcessor::fileForPresetName (name).deleteFile();
         }
         // 4) every factory preset loads; state round trip
-        for (int i = 0; i < proc.getNumPrograms(); ++i) proc.setCurrentProgram (i);
-        proc.setCurrentProgram (1);
+        for (int i = 0; i < proc.getNumPrograms(); ++i) proc.loadProgram (i);
+        proc.loadProgram (1);
         juce::MemoryBlock mb; proc.getStateInformation (mb);
         MakaraProcessor other; other.setStateInformation (mb.getData(), (int) mb.getSize());
         check (other.apvts.getRawParameterValue ("lowCut")->load() == proc.apvts.getRawParameterValue ("lowCut")->load()
                && other.readParams().source == proc.readParams().source
                && other.getCurrentPresetName() == "Metal Kit", "state round trip");
         // a preset with no SOURCE of its own keeps the current one
-        proc.setCurrentProgram (4);   // Metal Kick
+        proc.loadProgram (4);   // Metal Kick
         const int srcBefore = proc.readParams().source;
-        proc.setCurrentProgram ((int) makara::factoryPresets().size() - 1);   // Gentle Touch
+        proc.loadProgram ((int) makara::factoryPresets().size() - 1);   // Gentle Touch
         check (srcBefore == makara::kKick && proc.readParams().source == makara::kKick, "a preset without a SOURCE keeps the current one");
         ed.reset();
     }
